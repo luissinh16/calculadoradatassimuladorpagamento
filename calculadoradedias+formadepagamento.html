@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Data e Pagamentos</title>
+    <style>
+        /* Estilos Base */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f0f8ff;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 95vh;
+        }
+
+        .container {
+            max-width: 900px; /* Aumentado para acomodar duas colunas */
+            width: 100%;
+            background: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #d9534f;
+            text-align: center;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        /* Estrutura de Colunas (Flexbox) */
+        .colunas {
+            display: flex;
+            gap: 30px;
+            margin-top: 20px;
+        }
+
+        .coluna {
+            flex: 1;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        
+        .coluna h2 {
+            text-align: center;
+            margin-top: 0;
+            color: #337ab7;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed #ddd;
+        }
+
+        /* Controles de Input */
+        label {
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 2px solid #d9534f;
+            border-radius: 5px;
+            box-sizing: border-box;
+            font-size: 1.1em;
+            text-align: center;
+        }
+
+        /* Resultados (Calculadora de Dias) */
+        #dataHoje, #resultadoData {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        #dataHoje {
+            background-color: #f0f0f0;
+            border: 1px dashed #ccc;
+        }
+
+        #resultadoData {
+            background-color: #5cb85c;
+            color: white;
+            font-size: 1.3em;
+            min-height: 20px;
+        }
+
+        /* Lista de Pagamentos */
+        #listaPagamentos ul {
+            list-style-type: none;
+            padding: 0;
+        }
+        
+        #listaPagamentos li {
+            padding: 8px 0;
+            border-bottom: 1px dotted #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        #listaPagamentos li:last-child {
+            border-bottom: none;
+        }
+        
+        .opcao {
+            font-weight: bold;
+            color: #007bff;
+        }
+        
+        .valor-final {
+            font-weight: bold;
+            color: #d9534f; /* Vermelho para destaque */
+            font-size: 1.05em;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🛠️ Utilitários do Dia a Dia</h1>
+
+        <div class="colunas">
+            
+            <div class="coluna">
+                <h2>🗓️ Calculadora de Data Futura</h2>
+                
+                <div id="dataHoje">
+                    Data de Hoje: <span id="hoje"></span>
+                </div>
+                
+                <label for="diasParaAdicionar">Número de Dias para Adicionar:</label>
+                <input type="number" id="diasParaAdicionar" min="0" value="30" oninput="calcularData()">
+
+                <label>A data resultante será:</label>
+                <div id="resultadoData">
+                    Aguardando cálculo...
+                </div>
+            </div>
+
+            <div class="coluna">
+                <h2>🤝 Opções de Pagamento e Simulação</h2>
+                
+                <label for="valorBase">Valor Base do Produto/Serviço (R$):</label>
+                <input type="number" id="valorBase" min="0.01" step="0.01" value="500.00" oninput="calcularPagamentos()">
+
+                <div id="listaPagamentos">
+                    </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- Constantes de Cálculo ---
+        const DESCONTO_PIX = 0.03; // 3%
+        const ACRESCIMO_BOLETO = 0.03; // 3%
+        
+        // Lista de opções de pagamento
+        const OPCOES_PAGAMENTO = [
+            { id: '1', label: 'PIX C/ DESCONTO', tipo: 'pix', prazo: '' },
+            { id: '2', label: 'Cartão débito ou crédito (consultar)', tipo: 'cartao', prazo: '' },
+            { id: '3', label: 'Boleto à vista (7 dias)', tipo: 'normal', prazo: '7 dias' },
+            { id: '4', label: 'Boleto à vista (14 dias)', tipo: 'normal', prazo: '14 dias' },
+            { id: '5', label: 'Boleto à vista (18 dias)', tipo: 'normal', prazo: '18 dias' },
+            { id: '6', label: 'Boleto 2x (7/14 dias)', tipo: 'normal', prazo: '7/14 dias' },
+            { id: '7', label: 'Boleto 2x (14/21 dias)', tipo: 'normal', prazo: '14/21 dias' },
+            { id: '8', label: 'Boleto 3x (7/14/21 dias)', tipo: 'normal', prazo: '7/14/21 dias' },
+            { id: '9', label: 'Boleto 21 dias (C/ ACRÉSCIMO)', tipo: 'acrescimo', prazo: '21 dias' },
+            { id: '10', label: 'Boleto 30 dias (C/ ACRÉSCIMO)', tipo: 'acrescimo', prazo: '30 dias' }
+        ];
+
+        // --- Funções Comuns ---
+
+        function formatarMoeda(valor) {
+            if (isNaN(valor)) return 'R$ 0,00';
+            return parseFloat(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        // --- Lógica da Calculadora de Dias ---
+
+        function formatarData(data) {
+            const dia = String(data.getDate()).padStart(2, '0');
+            const mes = String(data.getMonth() + 1).padStart(2, '0');
+            const ano = data.getFullYear();
+            return `${dia}/${mes}/${ano}`;
+        }
+
+        function calcularData() {
+            let dataAtual = new Date();
+            const diasAdicionar = parseInt(document.getElementById('diasParaAdicionar').value);
+            const resultadoDiv = document.getElementById('resultadoData');
+
+            if (isNaN(diasAdicionar) || diasAdicionar < 0) {
+                resultadoDiv.textContent = 'Insira um número válido de dias.';
+                return;
+            }
+            
+            let dataFutura = new Date(dataAtual.getTime()); 
+            dataFutura.setDate(dataFutura.getDate() + diasAdicionar); 
+
+            resultadoDiv.textContent = formatarData(dataFutura);
+        }
+
+        // --- Lógica da Simulação de Pagamentos ---
+
+        function calcularPagamentos() {
+            const valorBase = parseFloat(document.getElementById('valorBase').value);
+            const listaDiv = document.getElementById('listaPagamentos');
+
+            if (isNaN(valorBase) || valorBase <= 0) {
+                listaDiv.innerHTML = '<p style="color: red; text-align: center;">Insira um valor base válido.</p>';
+                return;
+            }
+
+            let htmlLista = '<ul>';
+            let valorFinal;
+
+            OPCOES_PAGAMENTO.forEach(opcao => {
+                const { id, label, tipo } = opcao;
+
+                switch (tipo) {
+                    case 'pix':
+                        // PIX com Desconto de 3%: valor * (1 - 0.03)
+                        valorFinal = valorBase * (1 - DESCONTO_PIX);
+                        break;
+                    case 'acrescimo':
+                        // Boleto com Acréscimo de 3%: valor * (1 + 0.03)
+                        valorFinal = valorBase * (1 + ACRESCIMO_BOLETO);
+                        break;
+                    default:
+                        // Cartão/Boleto Normal (sem alteração de valor)
+                        valorFinal = valorBase;
+                        break;
+                }
+                
+                let valorTexto = (tipo === 'cartao') 
+                    ? '(Consultar)' 
+                    : formatarMoeda(valorFinal);
+                
+                // Determina a classe de estilo para o valor final
+                let classeValor = 'valor-final';
+                if (tipo === 'pix') {
+                    classeValor += ' pix-desconto';
+                } else if (tipo === 'acrescimo') {
+                    classeValor += ' boleto-acrescimo';
+                }
+
+                htmlLista += `
+                    <li>
+                        <span class="opcao">${id.padStart(2, '0')} - ${label}</span>
+                        <span class="${classeValor}">${valorTexto}</span>
+                    </li>
+                `;
+            });
+
+            htmlLista += '</ul>';
+            listaDiv.innerHTML = htmlLista;
+        }
+
+        // --- Inicialização ---
+        
+        function iniciar() {
+            // Inicializa a data de hoje
+            document.getElementById('hoje').textContent = formatarData(new Date());
+            
+            // Inicializa a calculadora de dias
+            calcularData();
+
+            // Inicializa a simulação de pagamentos
+            calcularPagamentos();
+        }
+
+        window.onload = iniciar;
+    </script>
+
+</body>
+</html>
